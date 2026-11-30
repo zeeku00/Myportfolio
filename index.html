@@ -184,9 +184,9 @@ nav{padding:.7rem .8rem}
 .wrap{padding:0 1rem}
 }
 @media(hover:none){.arrow{opacity:1;transform:none}}
-@media(prefers-reduced-motion:reduce){#curtain{display:none}*,*::before,*::after{animation:none!important;transition:none!important}.rv[data-a]{transform:none}
-.name .w b{transform:none}.person,.hl,.hr,.rv{opacity:1;transform:none}.person{transform:translateX(-50%)}}
-@media(prefers-reduced-motion:reduce) and (max-width:900px){.person{transform:none}}
+@media(max-width:900px){.person img{animation:float 6s ease-in-out infinite}}
+@keyframes float{50%{transform:translateY(-9px)}}
+@media(prefers-reduced-motion:reduce){.dot,.person img{animation:none}}
 </style>
 </head>
 <body>
@@ -321,7 +321,7 @@ nav{padding:.7rem .8rem}
 <script>
 (function(){
   var $=function(s,r){return (r||document).querySelector(s)},$$=function(s,r){return [].slice.call((r||document).querySelectorAll(s))};
-  var fine=matchMedia('(hover:hover) and (pointer:fine)').matches,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  var fine=matchMedia('(hover:hover) and (pointer:fine)').matches,calm=false;
 
   // nav state + watermark parallax
   var nav=$('#nav'),links=$$('.links a'),secs=links.map(function(a){return $(a.getAttribute('href'))}),marks=$$('.mark');
@@ -353,11 +353,23 @@ nav{padding:.7rem .8rem}
     if(u<0||u>1||v<0||v>1)return false;
     return ctx.getImageData(Math.min(cv.width-1,u*cv.width|0),Math.min(cv.height-1,v*cv.height|0),1,1).data[3]>40;
   }
+  var holdT;
+  function inBox(x,y){var r=P.getBoundingClientRect();return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom}
+  function touchColor(e){
+    if(e.pointerType==='mouse')return;
+    if(inBox(e.clientX,e.clientY)){clearTimeout(holdT);P.classList.add('color')}
+    else if(e.type==='pointerdown'){clearTimeout(holdT);P.classList.remove('color')}
+  }
+  function touchEnd(e){if(e.pointerType==='mouse')return;clearTimeout(holdT);holdT=setTimeout(function(){P.classList.remove('color')},2400)}
+  addEventListener('pointerdown',touchColor,{passive:true});
+  addEventListener('pointermove',touchColor,{passive:true});
+  addEventListener('pointerup',touchEnd,{passive:true});
+  addEventListener('pointercancel',touchEnd,{passive:true});
   addEventListener('mousemove',function(e){
+    if(e.sourceCapabilities&&e.sourceCapabilities.firesTouchEvents)return;
     P.classList.toggle('color',hit(e.clientX,e.clientY));
     if(!calm&&innerWidth>900)P.style.setProperty('--px',((e.clientX/innerWidth-.5)*18)+'px');
   });
-  addEventListener('touchstart',function(e){var t=e.touches[0];P.classList.toggle('color',hit(t.clientX,t.clientY))},{passive:true});
 
   // reveal variants + stagger
   $$('.fact').forEach(function(el){el.classList.add('rv');el.dataset.a='z'});
@@ -381,14 +393,17 @@ nav{padding:.7rem .8rem}
   })},{threshold:.18});
   $$('.rv').forEach(function(el){io.observe(el)});
 
-  // 3D tilt + glow on boxes (not the form)
-  if(fine&&!calm)$$('.card:not(form)').forEach(function(c){
-    c.addEventListener('mousemove',function(e){
+  // 3D tilt + glow on boxes: hover with a mouse, press-and-drag with a finger (not the form)
+  $$('.card:not(form)').forEach(function(c){
+    function tilt(e){
       var r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
       c.style.setProperty('--mx',x*100+'%');c.style.setProperty('--my',y*100+'%');
       if(c.classList.contains('done'))c.style.transform='perspective(900px) rotateX('+((.5-y)*8)+'deg) rotateY('+((x-.5)*10)+'deg) translateY(-5px)';
-    });
-    c.addEventListener('mouseleave',function(){c.style.transform=''});
+    }
+    function reset(){c.style.transform=''}
+    c.addEventListener('pointermove',tilt);
+    c.addEventListener('pointerdown',function(e){if(e.pointerType!=='mouse')tilt(e)});
+    ['pointerleave','pointerup','pointercancel'].forEach(function(n){c.addEventListener(n,reset)});
   });
 
   // contact form opens the visitor's mail app
